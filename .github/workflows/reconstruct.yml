@@ -1,0 +1,87 @@
+name: Build 3D regions
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "input/regions/**"
+
+permissions:
+  contents: read
+
+jobs:
+  reconstruct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find regions and validate images
+        id: regions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          count=0
+          while IFS= read -r -d '' dir; do
+            if find "$dir" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.tif' -o -iname '*.tiff' \) -print -quit | grep -q .; then
+              echo "Found region: $dir"
+              count=$((count + 1))
+            fi
+          done < <(find input/regions -mindepth 2 -maxdepth 2 -type d -name images -print0 2>/dev/null || true)
+          if [ "$count" -eq 0 ]; then
+            echo "No region images found. Add images under input/regions/region-01/images/."
+            exit 1
+          fi
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Run OpenDroneMap for each region
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PWD/odm-data" "$PWD/results"
+          while IFS= read -r -d '' image_dir; do
+            if ! find "$image_dir" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.tif' -o -iname '*.tiff' \) -print -quit | grep -q .; then
+              continue
+            fi
+            region="$(basename "$(dirname "$image_dir")")"
+            echo "Reconstructing $region"
+            mkdir -p "$PWD/odm-data/$region"
+            cp -a "$image_dir/." "$PWD/odm-data/$region/"
+            docker run --rm \
+              -v "$PWD/odm-data:/datasets" \
+              opendronemap/odm:latest \
+              --project-path /datasets \
+              --feature-quality medium \
+              --pc-quality medium \
+              --mesh-size 200000 \
+              "$region"
+            if [ -d "$PWD/odm-data/$region/odm_texturing" ]; then
+              cp -a "$PWD/odm-data/$region/odm_texturing" "$PWD/results/$region-texturing"
+            fi
+            if [ -d "$PWD/odm-data/$region/odm_meshing" ]; then
+              cp -a "$PWD/odm-data/$region/odm_meshing" "$PWD/results/$region-meshing"
+            fi
+            if [ -d "$PWD/odm-data/$region/odm_georeferencing" ]; then
+              cp -a "$PWD/odm-data/$region/odm_georeferencing" "$PWD/results/$region-georeferencing"
+            fi
+          done < <(find input/regions -mindepth 2 -maxdepth 2 -type d -name images -print0)
+
+      - name: Write processing notes
+        run: |
+          {
+            echo "# Reconstruction results"
+            echo
+            echo "ODM outputs are grouped by input region."
+            echo "Inspect each region's textured model and georeferencing outputs before attempting to align regions."
+            echo "This workflow does not yet merge separate regions into one village or export a Godot-ready GLB."
+          } > results/README.txt
+
+      - name: Upload reconstruction results
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-region-results
+          path: results/
+          if-no-files-found: error
+          retention-days: 14
