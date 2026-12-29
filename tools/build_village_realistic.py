@@ -11,11 +11,7 @@ for datablocks in (bpy.data.materials,bpy.data.curves,bpy.data.meshes):
 def material(name, color, rough=.8, metallic=0, noise=0.0):
     m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
     p=m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value=(*color,1); p.inputs["Roughness"].default_value=rough; p.inputs["Metallic"].default_value=metallic
-    if noise:
-        n=m.node_tree.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value=5.5; n.inputs["Detail"].default_value=4
-        ramp=m.node_tree.nodes.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(*(v*.68 for v in color),1); ramp.color_ramp.elements[1].position=.8; ramp.color_ramp.elements[1].color=(*(min(1,v*1.25) for v in color),1)
-        bump=m.node_tree.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.22; bump.inputs["Distance"].default_value=.12
-        links=m.node_tree.links; links.new(n.outputs["Fac"],ramp.inputs["Fac"]); links.new(ramp.outputs["Color"],p.inputs["Base Color"]); links.new(n.outputs["Fac"],bump.inputs["Height"]); links.new(bump.outputs["Normal"],p.inputs["Normal"])
+    # Keep a simple Principled BSDF base color: reliable glTF/GLB export.
     return m
 sand=material("sun baked ochre sandstone",(.48,.29,.16),.92,.0,.8)
 plaster=material("aged warm lime plaster",(.69,.52,.34),.9,0,.55)
@@ -178,6 +174,10 @@ def house(x,y,w=4,d=3,h=2.8,japanese=False):
 for x,y,w,d,j in [(-8,-7,4,3,False),(-8,-2,3.6,3,False),(-8,5,4,3,False),(-3,8,4,3,True),(3,8,4,3,True),(11,5,4,3,True),(11,0,4,3,True),(11,-8,4,3,False),(-2,-9,4,3,True)]:
     house(x,y,w,d,2.8,j)
 
+# Additional residential lanes to make the settlement feel like a larger village
+for x,y,w,d,j in [(-11,-8,4.2,3.4,False),(-11,-3,3.8,3.2,False),(-11,3,4.0,3.2,True),(7,-11,4.2,3.5,True),(7,11,4.0,3.3,True),(0,11,4.2,3.3,False),(0,-12,4.0,3.3,False),(13,-4,3.8,3.2,True)]:
+    house(x,y,w,d,2.9,j)
+
 # fortified sandstone wall and crenellated gate
 for y in (-6,-2,2,6):
     cube("thick fortress curtain wall",(-14,y,1.55),(1.0,4.2,3.1),sand,.10)
@@ -249,6 +249,16 @@ for i in range(85):
     x=random.uniform(-16,16); y=random.uniform(-13,13)
     if abs(x)<7 and abs(y)<6: continue
     ico("scattered natural stones",(x,y,.15),(random.uniform(.12,.38),.22,random.uniform(.10,.25)),rocklight,1)
+
+# Expand the complete village footprint horizontally without making buildings taller.
+# A single parent keeps relative spacing and proportions consistent.
+root=bpy.data.objects.new("expanded village layout", None)
+scene=bpy.context.scene
+scene.collection.objects.link(root)
+for obj in list(scene.objects):
+    if obj is not root and obj.type == 'MESH':
+        obj.parent=root
+root.scale=(1.55,1.55,1.0)
 
 # lighting, camera and render-friendly world
 world=bpy.context.scene.world
