@@ -47,8 +47,8 @@ jobs:
             fi
             region="$(basename "$(dirname "$image_dir")")"
             echo "Reconstructing $region"
-            mkdir -p "$PWD/odm-data/$region"
-            cp -a "$image_dir/." "$PWD/odm-data/$region/"
+            mkdir -p "$PWD/odm-data/$region/images"
+            cp -a "$image_dir/." "$PWD/odm-data/$region/images/"
             docker run --rm \
               -v "$PWD/odm-data:/datasets" \
               opendronemap/odm:latest \
