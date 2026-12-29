@@ -6,6 +6,7 @@ on:
     paths:
       - "input/regions/**"
       - "tools/build_village.py"
+      - "tools/build_village_realistic.py"
       - ".github/workflows/reconstruct.yml"
 
 permissions:
