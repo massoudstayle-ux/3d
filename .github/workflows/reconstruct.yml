@@ -25,15 +25,23 @@ jobs:
           sudo apt-get install -y blender
 
       - name: Validate reference images
+        shell: bash
         run: |
           set -euo pipefail
-          find input/regions/region-01/images -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \\) -print
-          test -n "$(find input/regions/region-01/images -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \\) -print -quit)"
+          image_dir="input/regions/region-01/images"
+          test -d "$image_dir"
+          find "$image_dir" -maxdepth 1 -type f | grep -Ei '\.(jpg|jpeg|png)$' || {
+            echo "No JPG, JPEG or PNG reference images found."
+            exit 1
+          }
 
       - name: Build playable village environment
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p results
           OUTPUT_GLB=results/region-01-village.glb blender -b --python tools/build_village.py
+          test -s results/region-01-village.glb
 
       - name: Write build notes
         run: |
@@ -41,7 +49,7 @@ jobs:
           Village environment exported as region-01-village.glb.
           Import this GLB into Godot using the FileSystem dock or copy it into your Godot project's assets folder.
           This is a procedural 3D interpretation of the AI reference images, not a photogrammetry scan.
-          The four reference images show related but not perfectly matching diorama views; the scene combines their recurring features into one navigable layout.
+          The reference images show separate parts of a larger village. The current build is a first connected layout combining their recurring architecture and landscape features.
           EOF
 
       - name: Upload Godot-ready GLB
