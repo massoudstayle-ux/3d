@@ -40,16 +40,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p results
-          OUTPUT_GLB=results/region-01-village.glb blender -b --python tools/build_village.py
-          test -s results/region-01-village.glb
+          OUTPUT_GLB=results/region-01-village-realistic.glb blender -b --python tools/build_village_realistic.py
+          test -s results/region-01-village-realistic.glb
 
       - name: Write build notes
         run: |
           cat > results/README.txt <<'EOF'
-          Village environment exported as region-01-village.glb.
+          Higher-detail village environment exported as region-01-village-realistic.glb.
           Import this GLB into Godot using the FileSystem dock or copy it into your Godot project's assets folder.
           This is a procedural 3D interpretation of the AI reference images, not a photogrammetry scan.
-          The reference images show separate parts of a larger village. The current build is a first connected layout combining their recurring architecture and landscape features.
+          The reference images show separate parts of a larger village. The current build is a second, higher-detail connected layout with layered canyon rocks, detailed roofs, timber balconies, market props, paving stones and vegetation.
           EOF
 
       - name: Upload Godot-ready GLB
